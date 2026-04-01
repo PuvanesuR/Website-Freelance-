@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FreeLaunch</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --royal-deep: #0b1a4d;
+  --royal-mid: #2a52c9;
+  --royal-light: #4a72e8;
+  --royal-glow: #6b92ff;
+  --gold: #f0c040;
+  --gold-dim: rgba(240,192,64,0.12);
+  --white: #f0f4ff;
+  --soft: #c8d6ff;
+  --muted: #7a8fcc;
+  --glass: rgba(255,255,255,0.05);
+  --glass-b: rgba(107,146,255,0.2);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { font-family: 'DM Sans', sans-serif; background: var(--royal-deep); color: var(--white); }
+
+.bg-grid { position: fixed; inset: 0; background-image: linear-gradient(rgba(74,114,232,0.06) 1px,transparent 1px),linear-gradient(90deg,rgba(74,114,232,0.06) 1px,transparent 1px); background-size: 48px 48px; pointer-events: none; z-index: 0; }
+.orb { position: fixed; border-radius: 50%; pointer-events: none; z-index: 0; }
+.orb1 { width: 500px; height: 500px; top: -160px; right: -100px; background: rgba(42,82,201,0.28); filter: blur(90px); }
+.orb2 { width: 380px; height: 380px; bottom: -100px; left: -70px; background: rgba(107,146,255,0.16); filter: blur(90px); }
+
+/* ── LOADER ── */
+#loader { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6rem; background: var(--royal-deep); transition: opacity 0.7s, visibility 0.7s; }
+#loader.out { opacity: 0; visibility: hidden; }
+.loader-logo { font-family: 'Playfair Display', serif; font-size: 2.4rem; font-weight: 900; }
+.loader-logo span { color: var(--gold); }
+.bar-wrap { width: 280px; height: 3px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; }
+.bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--royal-light), var(--gold)); border-radius: 99px; animation: fillbar 2.4s ease forwards; }
+@keyframes fillbar { to { width: 100%; } }
+.loader-status { font-size: 0.75rem; letter-spacing: 3px; text-transform: uppercase; color: var(--soft); animation: blink 1.2s ease infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.dots::after { content: ''; animation: dotdot 1.5s steps(3,end) infinite; }
+@keyframes dotdot { 0%{content:'.'} 33%{content:'..'} 66%{content:'...'} }
+
+/* ── CHOOSER ── */
+#chooser { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2rem; opacity: 0; visibility: hidden; transition: opacity 0.7s, visibility 0.7s; }
+#chooser.visible { opacity: 1; visibility: visible; }
+#chooser.out { opacity: 0; visibility: hidden; }
+.chooser-badge { font-size: 0.7rem; letter-spacing: 4px; text-transform: uppercase; color: var(--gold); border: 1px solid rgba(240,192,64,0.3); padding: 4px 14px; border-radius: 99px; background: var(--gold-dim); }
+.chooser-title { font-family: 'Playfair Display', serif; font-size: clamp(2rem,5vw,3.4rem); font-weight: 900; text-align: center; line-height: 1.15; }
+.chooser-title em { font-style: normal; color: var(--gold); }
+.chooser-sub { color: var(--soft); font-size: 0.95rem; font-weight: 300; text-align: center; max-width: 380px; line-height: 1.7; }
+.role-cards { display: flex; gap: 1.5rem; flex-wrap: wrap; justify-content: center; }
+.role-card { width: 220px; padding: 2rem 1.6rem; background: var(--glass); border: 1px solid var(--glass-b); border-radius: 18px; cursor: pointer; text-align: center; transition: transform 0.3s cubic-bezier(.34,1.56,.64,1), border-color 0.25s, box-shadow 0.25s; }
+.role-card:hover { transform: translateY(-10px) scale(1.03); border-color: var(--gold); box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
+.role-icon { font-size: 2.8rem; display: block; margin-bottom: 0.9rem; }
+.role-name { font-family: 'Playfair Display', serif; font-size: 1.3rem; font-weight: 700; margin-bottom: 0.5rem; }
+.role-desc { font-size: 0.82rem; color: var(--soft); line-height: 1.6; }
+.role-btn { display: inline-block; margin-top: 1.2rem; padding: 5px 14px; border-radius: 99px; background: linear-gradient(135deg, var(--royal-mid), var(--royal-light)); font-size: 0.75rem; font-weight: 600; color: var(--white); }
+
+/* ── FLASH ── */
+#flash { position: fixed; inset: 0; z-index: 80; background: var(--royal-deep); opacity: 0; pointer-events: none; transition: opacity 0.4s; }
+#flash.on { opacity: 1; pointer-events: all; }
+
+/* ── DASHBOARDS ── */
+.dashboard { position: fixed; inset: 0; z-index: 40; overflow-y: auto; opacity: 0; visibility: hidden; transition: opacity 0.6s, visibility 0.6s; }
+.dashboard.visible { opacity: 1; visibility: visible; }
+
+/* NAV */
+nav { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.8rem; background: rgba(11,26,77,0.8); backdrop-filter: blur(14px); border-bottom: 1px solid var(--glass-b); position: sticky; top: 0; z-index: 10; gap: 1rem; flex-wrap: wrap; }
+.nav-logo { font-family: 'Playfair Display', serif; font-size: 1.3rem; font-weight: 900; }
+.nav-logo span { color: var(--gold); }
+.nav-tabs { display: flex; gap: 0.4rem; }
+.nav-tab { font-size: 0.75rem; padding: 5px 14px; border-radius: 99px; border: 1px solid var(--glass-b); color: var(--soft); cursor: pointer; background: none; transition: all 0.2s; }
+.nav-tab.active, .nav-tab:hover { border-color: var(--gold); color: var(--gold); background: var(--gold-dim); }
+.nav-role { font-size: 0.68rem; letter-spacing: 2.5px; text-transform: uppercase; color: var(--gold); background: var(--gold-dim); border: 1px solid rgba(240,192,64,0.3); padding: 3px 10px; border-radius: 99px; }
+.nav-switch { font-size: 0.75rem; color: var(--soft); cursor: pointer; background: none; border: 1px solid var(--glass-b); padding: 4px 12px; border-radius: 99px; transition: border-color 0.2s, color 0.2s; }
+.nav-switch:hover { border-color: var(--royal-glow); color: var(--white); }
+
+/* PAGES inside dashboard */
+.dash-page { display: none; }
+.dash-page.active { display: block; }
+
+/* ── HOME TAB ── */
+.dash-hero { padding: 4rem 2rem 2.5rem; text-align: center; }
+.dash-hero h1 { font-family: 'Playfair Display', serif; font-size: clamp(1.8rem,4vw,3rem); font-weight: 900; line-height: 1.15; margin-bottom: 0.8rem; }
+.dash-hero h1 em { font-style: normal; color: var(--gold); }
+.dash-hero p { color: var(--soft); font-size: 0.95rem; font-weight: 300; max-width: 480px; margin: 0 auto 1.8rem; line-height: 1.7; }
+.stats-row { display: flex; justify-content: center; gap: 2.5rem; flex-wrap: wrap; }
+.stat-n { font-family: 'Playfair Display', serif; font-size: 1.8rem; font-weight: 700; color: var(--gold); }
+.stat-l { font-size: 0.68rem; letter-spacing: 2px; text-transform: uppercase; color: var(--soft); margin-top: 2px; }
+.divider { width: 44px; height: 2px; background: linear-gradient(90deg,transparent,var(--gold),transparent); margin: 2.5rem auto; }
+.section-tag { text-align: center; font-size: 0.68rem; letter-spacing: 4px; text-transform: uppercase; color: var(--gold); margin-bottom: 0.5rem; }
+.section-title { font-family: 'Playfair Display', serif; font-size: clamp(1.3rem,2.5vw,1.9rem); text-align: center; margin-bottom: 2rem; }
+
+/* ── JOB CARDS (home) ── */
+.jobs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px,1fr)); gap: 1.2rem; max-width: 1080px; margin: 0 auto; padding: 0 1.8rem 4rem; }
+.jcard { background: var(--glass); border: 1px solid var(--glass-b); border-radius: 14px; padding: 1.5rem; cursor: pointer; transition: transform 0.25s, border-color 0.25s; }
+.jcard:hover { transform: translateY(-5px); border-color: var(--gold); }
+.jcard-icon { font-size: 1.8rem; margin-bottom: 0.7rem; }
+.jcard-title { font-family: 'Playfair Display', serif; font-size: 1.05rem; font-weight: 700; margin-bottom: 0.35rem; }
+.jcard-desc { font-size: 0.8rem; color: var(--soft); line-height: 1.6; margin-bottom: 1rem; }
+.jcard-foot { display: flex; justify-content: space-between; align-items: center; }
+.jcard-rate { font-size: 0.8rem; font-weight: 600; color: var(--gold); }
+.jcard-tag { font-size: 0.65rem; letter-spacing: 1.5px; text-transform: uppercase; background: rgba(74,114,232,0.18); border: 1px solid rgba(107,146,255,0.28); color: var(--royal-glow); padding: 2px 8px; border-radius: 99px; }
+
+/* ── PROJECTS TAB ── */
+.proj-wrap { max-width: 1080px; margin: 0 auto; padding: 2rem 1.8rem; }
+.proj-hero { text-align: center; margin-bottom: 1.8rem; }
+.proj-hero h2 { font-family: 'Playfair Display', serif; font-size: 1.8rem; font-weight: 900; margin-bottom: 0.4rem; }
+.proj-hero h2 em { font-style: normal; color: var(--gold); }
+.proj-hero p { font-size: 0.85rem; color: var(--soft); }
+
+.toolbar { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
+.search-wrap { flex: 1; min-width: 180px; position: relative; }
+.search-wrap input { width: 100%; padding: 8px 12px 8px 34px; background: rgba(255,255,255,0.06); border: 1px solid var(--glass-b); border-radius: 10px; color: var(--white); font-size: 0.82rem; outline: none; font-family: 'DM Sans', sans-serif; }
+.search-wrap input::placeholder { color: var(--muted); }
+.search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.85rem; pointer-events: none; }
+.filter-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.ftag { font-size: 0.72rem; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--glass-b); color: var(--soft); background: var(--glass); cursor: pointer; transition: all 0.2s; }
+.ftag.active { border-color: var(--gold); background: var(--gold-dim); color: var(--gold); }
+
+.proj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap: 1.2rem; }
+.pcard { background: var(--glass); border: 1px solid var(--glass-b); border-radius: 14px; padding: 1.4rem; cursor: pointer; transition: transform 0.22s, border-color 0.22s; }
+.pcard:hover { transform: translateY(-4px); border-color: rgba(240,192,64,0.5); }
+.pcard-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.6rem; }
+.pcard-icon { font-size: 1.6rem; }
+.urgency { font-size: 0.65rem; letter-spacing: 1px; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; }
+.u-open { background: rgba(29,158,117,0.15); border: 1px solid rgba(29,158,117,0.4); color: #5dcaa5; }
+.u-urgent { background: rgba(240,192,64,0.12); border: 1px solid rgba(240,192,64,0.4); color: var(--gold); }
+.u-retainer { background: rgba(74,114,232,0.15); border: 1px solid rgba(74,114,232,0.4); color: var(--royal-glow); }
+.pcard-title { font-family: 'Playfair Display', serif; font-size: 1rem; font-weight: 700; margin-bottom: 3px; }
+.pcard-cat { font-size: 0.72rem; color: var(--muted); margin-bottom: 0.6rem; }
+.pcard-desc { font-size: 0.78rem; color: var(--soft); line-height: 1.6; margin-bottom: 0.9rem; }
+.pcard-foot { display: flex; justify-content: space-between; align-items: center; }
+.pcard-budget { font-size: 0.82rem; font-weight: 600; color: var(--gold); }
+.pcard-props { font-size: 0.72rem; color: var(--muted); }
+.no-results { text-align: center; padding: 3rem; color: var(--muted); font-size: 0.85rem; }
+
+/* ── PROJECT DETAIL ── */
+.detail-wrap { max-width: 720px; margin: 0 auto; padding: 1.5rem 1.8rem 3rem; }
+.back-btn { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--soft); cursor: pointer; background: none; border: 1px solid var(--glass-b); padding: 4px 12px; border-radius: 99px; margin-bottom: 1.2rem; transition: border-color 0.2s, color 0.2s; }
+.back-btn:hover { border-color: var(--royal-glow); color: var(--white); }
+.detail-card { background: var(--glass); border: 1px solid var(--glass-b); border-radius: 16px; padding: 1.8rem; margin-bottom: 1.2rem; }
+.detail-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.8rem; }
+.detail-icon { font-size: 2.4rem; }
+.detail-title { font-family: 'Playfair Display', serif; font-size: 1.4rem; font-weight: 700; margin-bottom: 4px; }
+.detail-sub { font-size: 0.78rem; color: var(--muted); }
+.detail-budget { font-size: 1.3rem; font-weight: 600; color: var(--gold); }
+.detail-section { margin-top: 1.2rem; }
+.dlabel { font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+.dbody { font-size: 0.82rem; color: var(--soft); line-height: 1.7; }
+.skill-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.skill-tag { font-size: 0.7rem; padding: 3px 10px; border-radius: 99px; background: rgba(74,114,232,0.15); border: 1px solid rgba(74,114,232,0.3); color: var(--royal-glow); }
+.detail-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin-top: 1rem; }
+.meta-item { background: rgba(255,255,255,0.04); border-radius: 10px; padding: 0.8rem 1rem; }
+.meta-label { font-size: 0.65rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.meta-val { font-size: 0.95rem; font-weight: 500; }
+
+/* ── BID BOX ── */
+.bid-box { background: rgba(240,192,64,0.05); border: 1px solid rgba(240,192,64,0.22); border-radius: 16px; padding: 1.6rem; }
+.bid-title { font-family: 'Playfair Display', serif; font-size: 1.1rem; font-weight: 700; margin-bottom: 1rem; }
+.bid-row { display: flex; gap: 0.8rem; margin-bottom: 0.8rem; flex-wrap: wrap; }
+.bid-row input, .bid-row textarea { background: rgba(255,255,255,0.06); border: 1px solid var(--glass-b); border-radius: 10px; color: var(--white); font-size: 0.82rem; padding: 8px 12px; outline: none; font-family: 'DM Sans', sans-serif; }
+.bid-row input { flex: 1; min-width: 130px; }
+.bid-row textarea { width: 100%; min-height: 80px; resize: none; }
+.bid-row input::placeholder, .bid-row textarea::placeholder { color: var(--muted); }
+.bid-submit { width: 100%; padding: 10px; border-radius: 99px; background: linear-gradient(135deg, var(--royal-mid), var(--royal-light)); color: var(--white); font-size: 0.85rem; font-weight: 600; border: none; cursor: pointer; transition: opacity 0.2s; }
+.bid-submit:hover { opacity: 0.85; }
+.bid-success { display: none; text-align: center; padding: 1rem; color: #5dcaa5; font-size: 0.85rem; }
+
+/* ── POST PROJECT ── */
+.post-wrap { max-width: 680px; margin: 0 auto; padding: 1.5rem 1.8rem 3rem; }
+.post-card { background: var(--glass); border: 1px solid var(--glass-b); border-radius: 16px; padding: 1.8rem; }
+.post-card h3 { font-family: 'Playfair Display', serif; font-size: 1.3rem; font-weight: 700; margin-bottom: 1.4rem; }
+.form-group { margin-bottom: 1rem; }
+.form-label { font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; display: block; }
+.form-group input, .form-group textarea, .form-group select { width: 100%; background: rgba(255,255,255,0.06); border: 1px solid var(--glass-b); border-radius: 10px; color: var(--white); font-size: 0.82rem; padding: 9px 12px; outline: none; font-family: 'DM Sans', sans-serif; }
+.form-group textarea { min-height: 90px; resize: none; }
+.form-group select { appearance: none; }
+.form-group select option { background: #0b1a4d; color: var(--white); }
+.form-row { display: flex; gap: 0.8rem; }
+.form-row .form-group { flex: 1; }
+.post-submit { width: 100%; padding: 11px; border-radius: 99px; background: linear-gradient(135deg, var(--royal-mid), var(--royal-light)); color: var(--white); font-size: 0.85rem; font-weight: 600; border: none; cursor: pointer; margin-top: 4px; }
+.post-success { display: none; text-align: center; padding: 2rem; }
+.post-success .tick { font-size: 2.4rem; margin-bottom: 0.6rem; }
+.post-success p { font-size: 0.9rem; color: #5dcaa5; }
+
+/* ── CLIENT CARDS ── */
+.client-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap: 1.2rem; max-width: 1080px; margin: 0 auto; padding: 0 1.8rem 4rem; }
+.ccard { background: var(--glass); border: 1px solid var(--glass-b); border-radius: 14px; padding: 1.4rem; cursor: pointer; transition: transform 0.22s, border-color 0.22s; }
+.ccard:hover { transform: translateY(-4px); border-color: rgba(240,192,64,0.5); }
+.ccard-head { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.7rem; }
+.ccard-icon { font-size: 1.6rem; }
+.ccard-title { font-family: 'Playfair Display', serif; font-size: 1rem; font-weight: 700; }
+.ccard-sub { font-size: 0.72rem; color: var(--muted); }
+.ccard-desc { font-size: 0.78rem; color: var(--soft); line-height: 1.6; margin-bottom: 0.9rem; }
+.ccard-foot { display: flex; justify-content: space-between; align-items: center; }
+.ccard-budget { font-size: 0.82rem; font-weight: 600; color: var(--gold); }
+.ccard-pill { font-size: 0.65rem; letter-spacing: 1px; text-transform: uppercase; background: rgba(240,192,64,0.1); border: 1px solid rgba(240,192,64,0.3); color: var(--gold); padding: 2px 8px; border-radius: 99px; }
+.post-btn-big { display: block; width: fit-content; margin: 0 auto 2rem; padding: 9px 24px; border-radius: 99px; background: linear-gradient(135deg, var(--royal-mid), var(--royal-light)); font-size: 0.85rem; font-weight: 600; color: var(--white); border: none; cursor: pointer; box-shadow: 0 6px 24px rgba(42,82,201,0.4); transition: transform 0.2s; }
+.post-btn-big:hover { transform: translateY(-2px); }
+
+footer { text-align: center; padding: 1.5rem; font-size: 0.7rem; color: rgba(200,214,255,0.3); letter-spacing: 1px; border-top: 1px solid var(--glass-b); }
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div id="flash"></div>
+
+<!-- ══ LOADER ══ -->
+<div id="loader">
+  <div class="loader-logo">Free<span>Launch</span></div>
+  <div class="bar-wrap"><div class="bar"></div></div>
+  <div class="loader-status">Fetching opportunities<span class="dots"></span></div>
+</div>
+
+<!-- ══ CHOOSER ══ -->
+<div id="chooser">
+  <div class="chooser-badge">✦ Welcome to FreeLaunch</div>
+  <h1 class="chooser-title">Who are<br/><em>you today?</em></h1>
+  <p class="chooser-sub">Tell us your role and we'll take you to your personalised dashboard.</p>
+  <div class="role-cards">
+    <div class="role-card" onclick="enter('freelancer')">
+      <span class="role-icon">🧑‍💻</span>
+      <div class="role-name">I'm a Freelancer</div>
+      <div class="role-desc">Browse top jobs, filter projects, and land your next great gig.</div>
+      <div class="role-btn">Find Work →</div>
+    </div>
+    <div class="role-card" onclick="enter('client')">
+      <span class="role-icon">🏢</span>
+      <div class="role-name">I'm a Client</div>
+      <div class="role-desc">Post projects and hire the best freelancers worldwide.</div>
+      <div class="role-btn">Hire Talent →</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ FREELANCER DASHBOARD ══ -->
+<div class="dashboard" id="dash-freelancer">
+  <nav>
+    <div class="nav-logo">Free<span>Launch</span></div>
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="switchTab('fl','home',this)">Home</button>
+      <button class="nav-tab" onclick="switchTab('fl','projects',this)">Projects</button>
+    </div>
+    <div class="nav-role">✦ Freelancer</div>
+    <button class="nav-switch" onclick="goBack()">⇄ Switch Role</button>
+  </nav>
+
+  <!-- HOME -->
+  <div class="dash-page active" id="fl-home">
+    <div class="dash-hero">
+      <h1>Find Your Next<br/><em>Big Opportunity</em></h1>
+      <p>1.57 billion freelancers worldwide. Stand out and land the work you deserve.</p>
+      <div class="stats-row">
+        <div><div class="stat-n">78M</div><div class="stat-l">US Freelancers</div></div>
+        <div><div class="stat-n">$1.27T</div><div class="stat-l">Market Value</div></div>
+        <div><div class="stat-n">16%</div><div class="stat-l">Annual Growth</div></div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="section-tag">✦ Top Categories</div>
+    <div class="section-title">Most In-Demand Freelance Jobs</div>
+    <div class="jobs-grid">
+      <div class="jcard"><div class="jcard-icon">💻</div><div class="jcard-title">Software Development</div><div class="jcard-desc">Full-stack, backend, mobile — developers top every hiring list globally.</div><div class="jcard-foot"><span class="jcard-rate">$80–$200/hr</span><span class="jcard-tag">High Demand</span></div></div>
+      <div class="jcard"><div class="jcard-icon">✍️</div><div class="jcard-title">Content Writing</div><div class="jcard-desc">SEO articles, blogs, ghostwriting — brands always need great storytellers.</div><div class="jcard-foot"><span class="jcard-rate">$30–$120/hr</span><span class="jcard-tag">Evergreen</span></div></div>
+      <div class="jcard"><div class="jcard-icon">🎨</div><div class="jcard-title">Graphic Design</div><div class="jcard-desc">Logos, branding, UI kits — designers shape how every brand looks.</div><div class="jcard-foot"><span class="jcard-rate">$50–$150/hr</span><span class="jcard-tag">Creative</span></div></div>
+      <div class="jcard"><div class="jcard-icon">🌐</div><div class="jcard-title">Web Design</div><div class="jcard-desc">Pixel-perfect websites and landing pages that convert visitors.</div><div class="jcard-foot"><span class="jcard-rate">$60–$160/hr</span><span class="jcard-tag">Top Paying</span></div></div>
+      <div class="jcard"><div class="jcard-icon">📈</div><div class="jcard-title">SEO Consulting</div><div class="jcard-desc">Helping businesses rank on Google and grow organic traffic.</div><div class="jcard-foot"><span class="jcard-rate">$50–$130/hr</span><span class="jcard-tag">Growing</span></div></div>
+      <div class="jcard"><div class="jcard-icon">📣</div><div class="jcard-title">Ad Management</div><div class="jcard-desc">Paid campaigns on Google, Meta & TikTok to maximise client ROI.</div><div class="jcard-foot"><span class="jcard-rate">$60–$150/hr</span><span class="jcard-tag">High ROI</span></div></div>
+      <div class="jcard"><div class="jcard-icon">🎬</div><div class="jcard-title">Video Editing</div><div class="jcard-desc">Reels, YouTube, corporate videos — demand is exploding right now.</div><div class="jcard-foot"><span class="jcard-rate">$40–$120/hr</span><span class="jcard-tag">Trending</span></div></div>
+      <div class="jcard"><div class="jcard-icon">🤖</div><div class="jcard-title">AI & Prompt Engineering</div><div class="jcard-desc">Building AI workflows and LLM-powered products — the hottest skill.</div><div class="jcard-foot"><span class="jcard-rate">$100–$250/hr</span><span class="jcard-tag">🔥 Hottest</span></div></div>
+    </div>
+    <footer>© 2026 FreeLaunch &nbsp;·&nbsp; Data from global freelance market reports</footer>
+  </div>
+
+  <!-- PROJECTS LIST -->
+  <div class="dash-page" id="fl-projects">
+    <div class="proj-wrap">
+      <div class="proj-hero">
+        <h2>Browse <em>open projects</em></h2>
+        <p>Filter, search, and apply in seconds.</p>
+      </div>
+      <div class="toolbar">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="proj-search" placeholder="Search projects..." oninput="filterProjects()">
+        </div>
+      </div>
+      <div class="filter-row" id="filter-row">
+        <span class="ftag active" onclick="setFilter(this,'all')">All</span>
+        <span class="ftag" onclick="setFilter(this,'Web Design')">Web design</span>
+        <span class="ftag" onclick="setFilter(this,'Development')">Development</span>
+        <span class="ftag" onclick="setFilter(this,'Content')">Content</span>
+        <span class="ftag" onclick="setFilter(this,'Design')">Design</span>
+        <span class="ftag" onclick="setFilter(this,'AI')">AI</span>
+        <span class="ftag" onclick="setFilter(this,'Marketing')">Marketing</span>
+        <span class="ftag" onclick="setFilter(this,'Data')">Data</span>
+        <span class="ftag" onclick="setFilter(this,'Video')">Video</span>
+      </div>
+      <div class="proj-grid" id="proj-grid"></div>
+      <div class="no-results" id="no-results" style="display:none">No projects match your search.</div>
+    </div>
+    <footer>© 2026 FreeLaunch &nbsp;·&nbsp; Data from global freelance market reports</footer>
+  </div>
+
+  <!-- PROJECT DETAIL -->
+  <div class="dash-page" id="fl-detail">
+    <div class="detail-wrap">
+      <button class="back-btn" onclick="switchTab('fl','projects', document.querySelector('#dash-freelancer .nav-tab:nth-child(2)'))">← Back to projects</button>
+      <div class="detail-card" id="detail-content"></div>
+      <div class="bid-box">
+        <div class="bid-title">Submit your bid</div>
+        <div id="bid-form">
+          <div class="bid-row">
+            <input type="text" id="bid-rate" placeholder="Your rate (e.g. $80/hr or $2,500 fixed)">
+            <input type="text" id="bid-time" placeholder="Timeline (e.g. 2 weeks)">
+          </div>
+          <div class="bid-row">
+            <textarea id="bid-msg" placeholder="Describe your approach and why you're the right fit..."></textarea>
+          </div>
+          <button class="bid-submit" onclick="submitBid()">Submit bid →</button>
+        </div>
+        <div class="bid-success" id="bid-success">✓ Bid submitted! The client will review and get back to you.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CLIENT DASHBOARD ══ -->
+<div class="dashboard" id="dash-client">
+  <nav>
+    <div class="nav-logo">Free<span>Launch</span></div>
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="switchTab('cl','home',this)">Home</button>
+      <button class="nav-tab" onclick="switchTab('cl','post',this)">Post a Project</button>
+    </div>
+    <div class="nav-role">✦ Client</div>
+    <button class="nav-switch" onclick="goBack()">⇄ Switch Role</button>
+  </nav>
+
+  <!-- CLIENT HOME -->
+  <div class="dash-page active" id="cl-home">
+    <div class="dash-hero">
+      <h1>Hire the World's<br/><em>Best Freelancers</em></h1>
+      <p>Post a project in minutes and get matched with top-rated talent globally.</p>
+      <div class="stats-row">
+        <div><div class="stat-n">1.57B</div><div class="stat-l">Talent Pool</div></div>
+        <div><div class="stat-n">46.6%</div><div class="stat-l">Global Workforce</div></div>
+        <div><div class="stat-n">$8.9B</div><div class="stat-l">Platform Market</div></div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <button class="post-btn-big" onclick="switchTab('cl','post', document.querySelector('#dash-client .nav-tab:nth-child(2)'))">+ Post a New Project</button>
+    <div class="section-tag">✦ Open Projects</div>
+    <div class="section-title">Trending Hiring Categories</div>
+    <div class="client-grid">
+      <div class="ccard"><div class="ccard-head"><div class="ccard-icon">🛒</div><div><div class="ccard-title">E-Commerce Website</div><div class="ccard-sub">Web Design · 12 proposals</div></div></div><div class="ccard-desc">Full Shopify store with custom theme, product pages, and checkout flow.</div><div class="ccard-foot"><span class="ccard-budget">$2,000–$5,000</span><span class="ccard-pill">Open</span></div></div>
+      <div class="ccard"><div class="ccard-head"><div class="ccard-icon">📱</div><div><div class="ccard-title">Mobile App MVP</div><div class="ccard-sub">iOS & Android · 8 proposals</div></div></div><div class="ccard-desc">React Native app for a food delivery startup with Firebase backend.</div><div class="ccard-foot"><span class="ccard-budget">$5,000–$12,000</span><span class="ccard-pill">Open</span></div></div>
+      <div class="ccard"><div class="ccard-head"><div class="ccard-icon">✍️</div><div><div class="ccard-title">Blog Content — 20 Articles</div><div class="ccard-sub">Content Writing · 22 proposals</div></div></div><div class="ccard-desc">SEO-optimised articles for a fintech SaaS company, 1,500 words each.</div><div class="ccard-foot"><span class="ccard-budget">$800–$2,000</span><span class="ccard-pill">Open</span></div></div>
+      <div class="ccard"><div class="ccard-head"><div class="ccard-icon">🎨</div><div><div class="ccard-title">Brand Identity Design</div><div class="ccard-sub">Graphic Design · 17 proposals</div></div></div><div class="ccard-desc">Complete brand kit — logo, palette, typography, and social assets.</div><div class="ccard-foot"><span class="ccard-budget">$1,200–$3,500</span><span class="ccard-pill">Open</span></div></div>
+      <div class="ccard"><div class="ccard-head"><div class="ccard-icon">🤖</div><div><div class="ccard-title">AI Chatbot Integration</div><div class="ccard-sub">AI Engineering · 5 proposals</div></div></div><div class="ccard-desc">LLM-powered support chatbot integrated into our existing web app.</div><div class="ccard-foot"><span class="ccard-budget">$3,000–$8,000</span><span class="ccard-pill">🔥 Urgent</span></div></div>
+      <div class="ccard"><div class="ccard-head"><div class="ccard-icon">📣</div><div><div class="ccard-title">Google Ads Campaign</div><div class="ccard-sub">Ad Management · 9 proposals</div></div></div><div class="ccard-desc">Set up and manage Google Ads for a legal services firm. Monthly retainer.</div><div class="ccard-foot"><span class="ccard-budget">$1,500/month</span><span class="ccard-pill">Retainer</span></div></div>
+      <div class="ccard"><div class="ccard-head"><div class="ccard-icon">🎬</div><div><div class="ccard-title">YouTube Channel Launch</div><div class="ccard-sub">Video Editing · 14 proposals</div></div></div><div class="ccard-desc">Edit 4 finance niche videos per month — b-roll, captions, thumbnails.</div><div class="ccard-foot"><span class="ccard-budget">$800–$1,800/mo</span><span class="ccard-pill">Ongoing</span></div></div>
+      <div class="ccard"><div class="ccard-head"><div class="ccard-icon">📊</div><div><div class="ccard-title">Power BI Dashboard</div><div class="ccard-sub">Data Analysis · 6 proposals</div></div></div><div class="ccard-desc">Interactive sales & ops dashboards connected to our SQL database.</div><div class="ccard-foot"><span class="ccard-budget">$2,500–$6,000</span><span class="ccard-pill">Open</span></div></div>
+    </div>
+    <footer>© 2026 FreeLaunch &nbsp;·&nbsp; Data from global freelance market reports</footer>
+  </div>
+
+  <!-- POST PROJECT -->
+  <div class="dash-page" id="cl-post">
+    <div class="post-wrap">
+      <div class="post-card">
+        <h3>Post a new project</h3>
+        <div id="post-form">
+          <div class="form-group">
+            <label class="form-label">Project title</label>
+            <input type="text" placeholder="e.g. Build a React dashboard for SaaS app">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Category</label>
+              <select>
+                <option>Web Design</option><option>Development</option><option>Content</option>
+                <option>Design</option><option>AI</option><option>Marketing</option>
+                <option>Data</option><option>Video</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Budget</label>
+              <input type="text" placeholder="e.g. $2,000–$5,000">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Project description</label>
+            <textarea placeholder="Describe the project scope, goals, and deliverables..."></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Skills required</label>
+              <input type="text" placeholder="e.g. React, Figma, Node.js">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Timeline</label>
+              <input type="text" placeholder="e.g. 3 weeks">
+            </div>
+          </div>
+          <button class="post-submit" onclick="submitPost()">Post project →</button>
+        </div>
+        <div class="post-success" id="post-success">
+          <div class="tick">✓</div>
+          <p>Project posted! Freelancers will start applying soon.</p>
+        </div>
+      </div>
+    </div>
+    <footer>© 2026 FreeLaunch &nbsp;·&nbsp; Data from global freelance market reports</footer>
+  </div>
+</div>
+
+<script>
+// ── CONFIG — change this to your deployed backend URL in production ──
+var API = 'http://localhost:5000/api';
+
+// ── State ────────────────────────────────────────────────────────────
+var currentFilter = 'all';
+var currentRole   = null;
+var token         = localStorage.getItem('fl_token') || null;
+var currentUser   = JSON.parse(localStorage.getItem('fl_user') || 'null');
+var projects      = [];
+var currentProjectId = null;
+var flash         = document.getElementById('flash');
+
+// ── Helpers ──────────────────────────────────────────────────────────
+function authHeaders(){
+  return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+}
+
+function showToast(msg, ok){
+  var t = document.createElement('div');
+  t.textContent = msg;
+  t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);'
+    + 'background:' + (ok ? '#1d9e75' : '#c0392b') + ';color:#fff;padding:10px 22px;'
+    + 'border-radius:99px;font-size:13px;z-index:9999;font-family:DM Sans,sans-serif;';
+  document.body.appendChild(t);
+  setTimeout(function(){ t.remove(); }, 3000);
+}
+
+function categoryIcon(cat){
+  var icons = { 'Web Design':'🌐','Development':'💻','Content':'✍️','Design':'🎨','AI':'🤖','Marketing':'📣','Data':'📊','Video':'🎬' };
+  return icons[cat] || '📁';
+}
+
+function urgencyClass(u){ return u==='urgent'?'u-urgent':u==='retainer'?'u-retainer':'u-open'; }
+function urgencyLabel(u){ return u==='urgent'?'Urgent':u==='retainer'?'Retainer':'Open'; }
+function timeAgo(dateStr){
+  var s = Math.floor((Date.now() - new Date(dateStr)) / 1000);
+  if(s < 3600) return Math.floor(s/60) + ' min ago';
+  if(s < 86400) return Math.floor(s/3600) + ' hours ago';
+  return Math.floor(s/86400) + ' days ago';
+}
+
+// ── Boot ─────────────────────────────────────────────────────────────
+window.addEventListener('load', function(){
+  setTimeout(function(){
+    document.getElementById('loader').classList.add('out');
+    setTimeout(function(){
+      // If already logged in, skip chooser
+      if(token && currentUser){
+        currentRole = currentUser.role;
+        document.getElementById('dash-' + (currentRole==='freelancer'?'freelancer':'client')).classList.add('visible');
+        updateNavUser();
+      } else {
+        document.getElementById('chooser').classList.add('visible');
+      }
+    }, 600);
+  }, 2600);
+});
+
+// ── Role chooser ─────────────────────────────────────────────────────
+function enter(role){
+  currentRole = role;
+  flash.classList.add('on');
+  setTimeout(function(){
+    document.getElementById('chooser').classList.remove('visible');
+    document.getElementById('chooser').classList.add('out');
+    document.getElementById('dash-'+role).classList.add('visible');
+    flash.classList.remove('on');
+    showAuthModal(role, 'login');
+  }, 420);
+}
+
+function goBack(){
+  token = null; currentUser = null;
+  localStorage.removeItem('fl_token');
+  localStorage.removeItem('fl_user');
+  flash.classList.add('on');
+  setTimeout(function(){
+    document.querySelectorAll('.dashboard').forEach(function(d){ d.classList.remove('visible'); });
+    var ch = document.getElementById('chooser');
+    ch.classList.remove('out');
+    ch.classList.add('visible');
+    flash.classList.remove('on');
+  }, 420);
+}
+
+// ── Auth Modal ───────────────────────────────────────────────────────
+function showAuthModal(role, mode){
+  var existing = document.getElementById('auth-modal');
+  if(existing) existing.remove();
+
+  var isLogin = mode === 'login';
+  var modal = document.createElement('div');
+  modal.id = 'auth-modal';
+  modal.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(11,26,77,0.92);display:flex;align-items:center;justify-content:center;';
+  modal.innerHTML =
+    '<div style="background:#0f2260;border:1px solid rgba(107,146,255,0.3);border-radius:18px;padding:2rem;width:340px;font-family:DM Sans,sans-serif;">'
+    +'<h2 style="font-family:Playfair Display,serif;font-size:1.4rem;color:#f0f4ff;margin-bottom:0.3rem;">'+(isLogin?'Welcome back':'Create account')+'</h2>'
+    +'<p style="font-size:0.8rem;color:#c8d6ff;margin-bottom:1.4rem;">Signing in as <b style="color:#f0c040;">'+role+'</b></p>'
+    +(isLogin?'':
+      '<input id="am-name" type="text" placeholder="Full name" style="width:100%;background:rgba(255,255,255,0.07);border:1px solid rgba(107,146,255,0.25);border-radius:10px;color:#f0f4ff;font-size:13px;padding:9px 12px;margin-bottom:10px;outline:none;font-family:DM Sans,sans-serif;">'
+    )
+    +'<input id="am-email" type="email" placeholder="Email address" style="width:100%;background:rgba(255,255,255,0.07);border:1px solid rgba(107,146,255,0.25);border-radius:10px;color:#f0f4ff;font-size:13px;padding:9px 12px;margin-bottom:10px;outline:none;font-family:DM Sans,sans-serif;">'
+    +'<input id="am-pass" type="password" placeholder="Password" style="width:100%;background:rgba(255,255,255,0.07);border:1px solid rgba(107,146,255,0.25);border-radius:10px;color:#f0f4ff;font-size:13px;padding:9px 12px;margin-bottom:14px;outline:none;font-family:DM Sans,sans-serif;">'
+    +'<button onclick="submitAuth(\''+role+'\',\''+mode+'\')" style="width:100%;padding:10px;border-radius:99px;background:linear-gradient(135deg,#2a52c9,#4a72e8);color:#f0f4ff;font-size:13px;font-weight:600;border:none;cursor:pointer;margin-bottom:10px;">'+(isLogin?'Login →':'Register →')+'</button>'
+    +'<p style="text-align:center;font-size:12px;color:#7a8fcc;cursor:pointer;" onclick="showAuthModal(\''+role+'\',\''+(isLogin?'register':'login')+'\')">'
+    +(isLogin?'No account? <span style="color:#f0c040;">Register</span>':'Already have an account? <span style="color:#f0c040;">Login</span>')
+    +'</p>'
+    +'<p style="text-align:center;font-size:11px;color:#7a8fcc;margin-top:8px;cursor:pointer;" onclick="skipAuth()">Skip for now →</p>'
+    +'</div>';
+  document.body.appendChild(modal);
+}
+
+function skipAuth(){
+  var m = document.getElementById('auth-modal');
+  if(m) m.remove();
+}
+
+async function submitAuth(role, mode){
+  var email = document.getElementById('am-email').value.trim();
+  var pass  = document.getElementById('am-pass').value;
+  if(!email || !pass){ showToast('Please fill in all fields', false); return; }
+
+  try {
+    var body = { email, password: pass };
+    if(mode === 'register'){
+      var name = document.getElementById('am-name').value.trim();
+      if(!name){ showToast('Name is required', false); return; }
+      body.name = name; body.role = role;
+    }
+    var res  = await fetch(API + '/auth/' + mode, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    var data = await res.json();
+    if(!res.ok) throw new Error(data.error || 'Something went wrong');
+
+    token = data.token;
+    currentUser = data.user;
+    localStorage.setItem('fl_token', token);
+    localStorage.setItem('fl_user', JSON.stringify(currentUser));
+    document.getElementById('auth-modal').remove();
+    updateNavUser();
+    showToast('Welcome, ' + currentUser.name + '!', true);
+  } catch(err){
+    showToast(err.message, false);
+  }
+}
+
+function updateNavUser(){
+  if(!currentUser) return;
+  document.querySelectorAll('.nav-role').forEach(function(el){
+    el.textContent = '✦ ' + currentUser.name;
+  });
+}
+
+// ── Tab switching ─────────────────────────────────────────────────────
+function switchTab(dash, page, btn){
+  var prefix = dash === 'fl' ? 'fl' : 'cl';
+  var dashEl = document.getElementById('dash-' + (dash==='fl'?'freelancer':'client'));
+  dashEl.querySelectorAll('.dash-page').forEach(function(p){ p.classList.remove('active'); });
+  document.getElementById(prefix + '-' + page).classList.add('active');
+  dashEl.querySelectorAll('.nav-tab').forEach(function(t){ t.classList.remove('active'); });
+  if(btn) btn.classList.add('active');
+  if(page === 'projects') fetchAndRenderProjects();
+}
+
+// ── Fetch projects from API ──────────────────────────────────────────
+async function fetchAndRenderProjects(){
+  var g  = document.getElementById('proj-grid');
+  var nr = document.getElementById('no-results');
+  g.innerHTML = '<p style="color:#7a8fcc;font-size:13px;padding:2rem;text-align:center;">Loading projects...</p>';
+  nr.style.display = 'none';
+
+  try {
+    var params = new URLSearchParams({ status: 'open' });
+    if(currentFilter !== 'all') params.set('category', currentFilter);
+    var search = document.getElementById('proj-search').value.trim();
+    if(search) params.set('search', search);
+
+    var res  = await fetch(API + '/projects?' + params);
+    var data = await res.json();
+    if(!res.ok) throw new Error(data.error);
+
+    projects = data;
+    renderGrid();
+  } catch(err){
+    g.innerHTML = '<p style="color:#c0392b;font-size:13px;padding:2rem;text-align:center;">Could not load projects — is your backend running?<br><small style="color:#7a8fcc;">'+err.message+'</small></p>';
+  }
+}
+
+function renderGrid(){
+  var search = (document.getElementById('proj-search').value || '').toLowerCase();
+  var filtered = projects.filter(function(p){
+    var catOk   = currentFilter === 'all' || p.category === currentFilter;
+    var searchOk = !search || p.title.toLowerCase().includes(search) || p.category.toLowerCase().includes(search) || p.description.toLowerCase().includes(search);
+    return catOk && searchOk;
+  });
+  var g  = document.getElementById('proj-grid');
+  var nr = document.getElementById('no-results');
+  if(!filtered.length){ g.innerHTML=''; nr.style.display='block'; return; }
+  nr.style.display = 'none';
+  g.innerHTML = filtered.map(function(p){
+    var uc = urgencyClass(p.urgency);
+    var ul = urgencyLabel(p.urgency);
+    return '<div class="pcard" onclick="showDetail(\''+p._id+'\')">'
+      +'<div class="pcard-top"><span class="pcard-icon">'+categoryIcon(p.category)+'</span>'
+      +'<span class="urgency '+uc+'">'+ul+'</span></div>'
+      +'<div class="pcard-title">'+p.title+'</div>'
+      +'<div class="pcard-cat">'+p.category+'</div>'
+      +'<div class="pcard-desc">'+p.description.slice(0,100)+'...</div>'
+      +'<div class="pcard-foot"><span class="pcard-budget">'+p.budget+'</span>'
+      +'<span class="pcard-props">'+p.bidCount+' proposals</span></div></div>';
+  }).join('');
+}
+
+function setFilter(el, cat){
+  document.querySelectorAll('.ftag').forEach(function(t){ t.classList.remove('active'); });
+  el.classList.add('active');
+  currentFilter = cat;
+  fetchAndRenderProjects();
+}
+
+function filterProjects(){ fetchAndRenderProjects(); }
+
+// ── Project detail ───────────────────────────────────────────────────
+async function showDetail(id){
+  currentProjectId = id;
+  try {
+    var res  = await fetch(API + '/projects/' + id);
+    var p    = await res.json();
+    if(!res.ok) throw new Error(p.error);
+
+    var skillHtml = (p.skills||[]).map(function(s){ return '<span class="skill-tag">'+s+'</span>'; }).join('');
+    document.getElementById('detail-content').innerHTML =
+      '<div class="detail-top">'
+      +'<div><div class="detail-icon">'+categoryIcon(p.category)+'</div></div>'
+      +'<div style="flex:1;padding-left:12px"><div class="detail-title">'+p.title+'</div>'
+      +'<div class="detail-sub">'+p.category+' · Posted '+timeAgo(p.createdAt)
+      +(p.client&&p.client.company?' · '+p.client.company:'')+'</div></div>'
+      +'<div class="detail-budget">'+p.budget+'</div></div>'
+      +'<div class="detail-section"><div class="dlabel">About this project</div><div class="dbody">'+p.description+'</div></div>'
+      +'<div class="detail-section"><div class="dlabel">Skills required</div><div class="skill-tags">'+skillHtml+'</div></div>'
+      +'<div class="detail-meta">'
+      +'<div class="meta-item"><div class="meta-label">Timeline</div><div class="meta-val">'+(p.timeline||'—')+'</div></div>'
+      +'<div class="meta-item"><div class="meta-label">Proposals</div><div class="meta-val">'+p.bidCount+' submitted</div></div>'
+      +'</div>';
+
+    document.getElementById('bid-form').style.display = 'block';
+    document.getElementById('bid-success').style.display = 'none';
+    document.getElementById('bid-rate').value = '';
+    document.getElementById('bid-time').value = '';
+    document.getElementById('bid-msg').value  = '';
+
+    var dashEl = document.getElementById('dash-freelancer');
+    dashEl.querySelectorAll('.dash-page').forEach(function(p){ p.classList.remove('active'); });
+    document.getElementById('fl-detail').classList.add('active');
+    dashEl.querySelectorAll('.nav-tab').forEach(function(t){ t.classList.remove('active'); });
+    dashEl.querySelectorAll('.nav-tab')[1].classList.add('active');
+  } catch(err){
+    showToast('Could not load project: ' + err.message, false);
+  }
+}
+
+// ── Submit bid ───────────────────────────────────────────────────────
+async function submitBid(){
+  if(!token){ showToast('Please log in to submit a bid', false); showAuthModal('freelancer','login'); return; }
+  var rate    = document.getElementById('bid-rate').value.trim();
+  var time    = document.getElementById('bid-time').value.trim();
+  var message = document.getElementById('bid-msg').value.trim();
+  if(!rate || !time || !message){ showToast('Please fill in all bid fields', false); return; }
+
+  try {
+    var res  = await fetch(API + '/projects/' + currentProjectId + '/bids', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ rate, timeline: time, message })
+    });
+    var data = await res.json();
+    if(!res.ok) throw new Error(data.error);
+    document.getElementById('bid-form').style.display = 'none';
+    document.getElementById('bid-success').style.display = 'block';
+    showToast('Bid submitted successfully!', true);
+  } catch(err){
+    showToast(err.message, false);
+  }
+}
+
+// ── Post project ─────────────────────────────────────────────────────
+async function submitPost(){
+  if(!token){ showToast('Please log in to post a project', false); showAuthModal('client','login'); return; }
+
+  var title    = document.querySelector('#post-form input[placeholder*="title"], #post-form input[placeholder*="React"]').value.trim();
+  var category = document.querySelector('#post-form select').value;
+  var budget   = document.querySelectorAll('#post-form input[type=text]')[1].value.trim();
+  var desc     = document.querySelector('#post-form textarea').value.trim();
+  var skills   = document.querySelectorAll('#post-form input[type=text]')[2].value.trim();
+  var timeline = document.querySelectorAll('#post-form input[type=text]')[3].value.trim();
+
+  if(!title || !budget || !desc){ showToast('Please fill in title, budget, and description', false); return; }
+
+  try {
+    var res  = await fetch(API + '/projects', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ title, category, budget, description: desc, skills: skills ? skills.split(',').map(function(s){return s.trim();}) : [], timeline })
+    });
+    var data = await res.json();
+    if(!res.ok) throw new Error(data.error);
+    document.getElementById('post-form').style.display = 'none';
+    document.getElementById('post-success').style.display = 'block';
+    showToast('Project posted!', true);
+  } catch(err){
+    showToast(err.message, false);
+  }
+}
+</script>
+</body>
+</html>
